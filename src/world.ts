@@ -127,10 +127,15 @@ export class World {
   private readonly targetGlow = new THREE.Vector3(0.95, 0.76, 0.40);
   private readonly road: Road;
   public readonly finishS: number;
+  public readonly treesReady: Promise<void>;
+  private resolveTreesReady!: () => void;
   public readonly colliders: Array<{ x: number; z: number; r: number }> = [];
 
   constructor(scene: THREE.Scene, road: Road, renderer: THREE.WebGLRenderer) {
     this.road = road;
+    this.treesReady = new Promise<void>((resolve) => {
+      this.resolveTreesReady = resolve;
+    });
 
     // Moody muted alpine mist (prevents blinding sky whiteout while preserving depth)
     scene.background = new THREE.Color(0x8c8f7d);
@@ -740,6 +745,7 @@ export class World {
 
       if (speciesParts.length === 0) {
         console.warn('Gravel Rally tree nodes not found in scene.gltf');
+        this.resolveTreesReady();
         return;
       }
 
@@ -845,6 +851,12 @@ export class World {
           }
         }
       }
+      this.resolveTreesReady();
+    },
+    undefined,
+    (err) => {
+      console.warn('Failed to load Gravel Rally forest:', err);
+      this.resolveTreesReady();
     });
   }
 

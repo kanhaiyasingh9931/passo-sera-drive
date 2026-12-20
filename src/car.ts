@@ -24,6 +24,8 @@ interface SpinWheel {
 
 export class Car {
   public readonly group = new THREE.Group();
+  public readonly ready: Promise<void>;
+  private resolveReady!: () => void;
   private readonly bodyGroup = new THREE.Group();
   private readonly placeholderGroup = new THREE.Group();
   private readonly frontSteerPivots: THREE.Group[] = [];
@@ -100,6 +102,9 @@ export class Car {
     }
 
     this.group.add(this.bodyGroup);
+    this.ready = new Promise<void>((resolve) => {
+      this.resolveReady = resolve;
+    });
     this.loadFerrariModel();
   }
 
@@ -214,11 +219,13 @@ export class Car {
         this.bodyGroup.remove(this.placeholderGroup);
         this.bodyGroup.add(model);
         dracoLoader.dispose();
+        this.resolveReady();
       },
       undefined,
       (err) => {
         console.error('Failed to load /models/ferrari.glb:', err);
         this.placeholderGroup.visible = true;
+        this.resolveReady();
       }
     );
   }

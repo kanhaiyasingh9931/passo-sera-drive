@@ -533,6 +533,16 @@ function main(): void {
   });
 
   const clock = new THREE.Clock();
+  const loadingOverlay = document.getElementById('loading-overlay');
+  let assetsReady = false;
+
+  Promise.race([
+    Promise.all([car.ready, world.treesReady]),
+    new Promise<void>((resolve) => setTimeout(resolve, 25000)),
+  ]).then(() => {
+    assetsReady = true;
+    loadingOverlay?.classList.add('hidden');
+  });
 
   const animate = (): void => {
     requestAnimationFrame(animate);
@@ -540,7 +550,10 @@ function main(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
 
-    const input = controls.update(dt);
+    const rawInput = controls.update(dt);
+    const input = assetsReady
+      ? rawInput
+      : { throttle: 0, brake: 0, steer: 0, handbrake: false };
     const telemetry = car.update(
       dt,
       input,
