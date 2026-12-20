@@ -1,0 +1,11 @@
+{
+  "name": "Passo Sera — Endless Alpine Drive",
+  "short_name": "Passo Sera",
+  "description": "Endless open-world alpine driving, drift combos, AI traffic & zero-server P2P co-op.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1018",
+  "theme_color": "#0b1018",
+  "icons": []
+}

@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1018" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.json" />
+    <title>Passo Sera — Alpine to Coast</title>
+    <style>
+      :root {
+        --hud-bg: rgba(12, 16, 24, 0.66);
+        --hud-border: rgba(255, 255, 255, 0.16);
+        --accent: #ff5a36;
+        --accent-soft: #ffb347;
+        --text: #f5f7fa;
+        --muted: #9aa7b8;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0b0f17;
+        color: var(--text);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+
+      #app canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .hud-panel {
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-radius: 12px;
+      }
+
+      /* Top bar: Stage progress + Timer + Camera / Audio */
+      #hud-top {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      #stage-box {
+        padding: 10px 14px;
+        min-width: 220px;
+      }
+
+      .stage-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      .stage-header strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 5px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      #progress-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent-soft), var(--accent));
+        border-radius: 999px;
+        transition: width 80ms linear;
+      }
+
+      #timer-box {
+        padding: 10px 16px;
+        text-align: center;
+      }
+
+      #timer-label {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      #timer-value {
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.03em;
+      }
+
+      #top-actions {
+        display: flex;
+        gap: 8px;
+        pointer-events: auto;
+      }
+
+      .hud-btn {
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        color: var(--text);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-radius: 10px;
+        padding: 9px 13px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        transition: background 120ms ease, border-color 120ms ease;
+      }
+
+      .hud-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      /* Top-left below stage progress: Controls hint (desktop) */
+      #controls-hint {
+        position: fixed;
+        left: 16px;
+        top: 76px;
+        padding: 9px 13px;
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.5;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      #controls-hint strong {
+        color: var(--text);
+      }
+
+      /* Bottom-left: Circular Minimap */
+      #minimap-wrap {
+        position: fixed;
+        left: 18px;
+        bottom: 18px;
+        width: 156px;
+        height: 156px;
+        border-radius: 50%;
+        background: var(--hud-bg);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      #minimap-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Bottom-right: Circular RPM Tachometer */
+      #hud-cluster {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        width: 178px;
+        height: 178px;
+        border-radius: 50%;
+        background: var(--hud-bg);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      #tacho-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .tacho-readout {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding-top: 16px;
+      }
+
+      #speed-value {
+        font-size: 36px;
+        font-weight: 800;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .speed-unit {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+        font-weight: 600;
+        margin-top: 2px;
+      }
+
+      #gear-badge {
+        margin-top: 6px;
+        width: 30px;
+        height: 26px;
+        border-radius: 7px;
+        background: rgba(255, 90, 54, 0.22);
+        border: 1px solid rgba(255, 90, 54, 0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 800;
+        color: #ffd3c8;
+      }
+
+      /* Mobile Touch Controls Overlay */
+      #touch-controls {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        padding: 0 18px;
+        display: none;
+        justify-content: space-between;
+        align-items: flex-end;
+        pointer-events: none;
+        z-index: 15;
+      }
+
+      .touch-group {
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+      }
+
+      .touch-btn {
+        width: 66px;
+        height: 66px;
+        border-radius: 16px;
+        background: rgba(14, 18, 28, 0.68);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        color: var(--text);
+        font-size: 16px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .touch-btn.active {
+        background: rgba(255, 90, 54, 0.48);
+        border-color: rgba(255, 130, 96, 0.9);
+      }
+
+      .touch-btn.pedal {
+        height: 76px;
+        width: 64px;
+        font-size: 12px;
+        letter-spacing: 0.05em;
+      }
+
+      @media (pointer: coarse), (max-width: 820px) {
+        #touch-controls {
+          display: flex;
+        }
+        #controls-hint {
+          display: none;
+        }
+        #minimap-wrap {
+          bottom: 106px;
+          left: 14px;
+          width: 112px;
+          height: 112px;
+        }
+        #hud-cluster {
+          bottom: 106px;
+          right: 14px;
+          width: 136px;
+          height: 136px;
+        }
+        #speed-value {
+          font-size: 28px;
+        }
+        #stage-box {
+          min-width: 150px;
+        }
+      }
+
+      /* Finish Overlay */
+      #finish-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(8, 11, 18, 0.62);
+        backdrop-filter: blur(8px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+      }
+
+      #finish-overlay.visible {
+        display: flex;
+      }
+
+      .finish-card {
+        padding: 28px 34px;
+        text-align: center;
+        max-width: 360px;
+        width: 90%;
+      }
+
+      .finish-card h2 {
+        margin: 0 0 6px;
+        font-size: 24px;
+      }
+
+      .finish-card p {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      #finish-time {
+        font-size: 34px;
+        font-weight: 800;
+        color: var(--accent-soft);
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 20px;
+      }
+
+      /* Scenic Region Banner */
+      #region-banner {
+        position: fixed;
+        top: 88px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-8px);
+        padding: 7px 18px;
+        border-radius: 999px;
+        background: rgba(12, 16, 24, 0.62);
+        border: 1px solid rgba(255, 224, 152, 0.32);
+        backdrop-filter: blur(10px);
+        color: #f8f5e6;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.45s ease, transform 0.45s ease;
+        z-index: 12;
+      }
+      #region-banner.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Drift Score & Near-Miss Combo HUD */
+      #score-pill {
+        position: fixed;
+        top: 128px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 5px 14px;
+        border-radius: 999px;
+        background: rgba(12, 16, 24, 0.56);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(8px);
+        color: #fde68a;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        pointer-events: none;
+        z-index: 12;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #combo-toast {
+        position: fixed;
+        top: 162px;
+        left: 50%;
+        transform: translateX(-50%) scale(0.9);
+        padding: 6px 16px;
+        border-radius: 10px;
+        background: rgba(16, 185, 129, 0.22);
+        border: 1px solid rgba(52, 211, 153, 0.65);
+        color: #ecfdf5;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        z-index: 13;
+      }
+      #combo-toast.visible {
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+      }
+      #combo-toast.drift {
+        background: rgba(245, 158, 11, 0.22);
+        border-color: rgba(251, 191, 36, 0.72);
+        color: #fef3c7;
+      }
+      #combo-toast.hit {
+        background: rgba(239, 68, 68, 0.28);
+        border-color: rgba(248, 113, 113, 0.75);
+        color: #fee2e2;
+      }
+
+      /* Co-Op P2P Room Code Drawer */
+      #coop-panel {
+        position: fixed;
+        top: 66px;
+        right: 18px;
+        width: 248px;
+        padding: 14px;
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        z-index: 22;
+      }
+      #coop-panel.open {
+        display: flex;
+      }
+      .coop-title {
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .coop-row {
+        display: flex;
+        gap: 6px;
+      }
+      #coop-input {
+        flex: 1;
+        min-width: 0;
+        padding: 7px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(10, 14, 22, 0.7);
+        color: #f8fafc;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        outline: none;
+      }
+      #coop-status {
+        font-size: 11px;
+        color: #94a3b8;
+        line-height: 1.35;
+      }
+      #coop-status.connected {
+        color: #34d399;
+        font-weight: 700;
+      }
+      .hud-btn.active {
+        background: rgba(52, 211, 153, 0.25);
+        border-color: rgba(52, 211, 153, 0.7);
+        color: #ecfdf5;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud-top">
+      <div id="stage-box" class="hud-panel">
+        <div class="stage-header">
+          <span>ENDLESS PASS</span>
+          <strong id="progress-text">LEG 1 • 0.00 km</strong>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="timer-box" class="hud-panel">
+        <div id="timer-label">STAGE TIME</div>
+        <div id="timer-value">00:00.0</div>
+      </div>
+
+      <div id="top-actions">
+        <button id="btn-time" class="hud-btn" type="button">TIME: MORNING</button>
+        <button id="btn-coop" class="hud-btn" type="button">CO-OP</button>
+        <button id="btn-roam" class="hud-btn active" type="button">ROAM: ON</button>
+        <button id="btn-camera" class="hud-btn" type="button">CAM: CHASE</button>
+        <button id="btn-audio" class="hud-btn" type="button">SOUND: ON</button>
+        <button id="btn-reset" class="hud-btn" type="button">RESET</button>
+      </div>
+    </div>
+
+    <div id="region-banner">BIRCH CATHEDRAL FOREST</div>
+    <div id="score-pill">SCORE 0</div>
+    <div id="combo-toast">NEAR MISS +150</div>
+
+    <div id="coop-panel" class="hud-panel">
+      <div class="coop-title">
+        <span>P2P CO-OP ROOM</span>
+        <span id="coop-dot">●</span>
+      </div>
+      <div class="coop-row">
+        <button id="btn-coop-create" class="hud-btn" type="button" style="flex:1">CREATE ROOM</button>
+        <button id="btn-coop-copy" class="hud-btn" type="button" style="display:none">COPY</button>
+      </div>
+      <div class="coop-row">
+        <input id="coop-input" type="text" maxlength="6" placeholder="CODE" />
+        <button id="btn-coop-join" class="hud-btn" type="button">JOIN</button>
+      </div>
+      <div id="coop-status">Zero-server WebRTC — create a room or paste friend's code.</div>
+    </div>
+
+    <div id="controls-hint" class="hud-panel">
+      <div><strong>W / ↑</strong> Throttle &nbsp; <strong>S / ↓</strong> Brake / Reverse</div>
+      <div><strong>A D / ← →</strong> Steer &nbsp; <strong>Space</strong> Handbrake Drift</div>
+      <div><strong>C</strong> Cam &nbsp; <strong>T</strong> Time &nbsp; <strong>G</strong> Roam &nbsp; <strong>R</strong> Reset</div>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap-canvas" width="312" height="312"></canvas>
+    </div>
+
+    <div id="hud-cluster">
+      <canvas id="tacho-canvas" width="356" height="356"></canvas>
+      <div class="tacho-readout">
+        <span id="speed-value">0</span>
+        <span class="speed-unit">KM/H</span>
+        <div id="gear-badge">N</div>
+      </div>
+    </div>
+
+    <div id="touch-controls">
+      <div class="touch-group">
+        <button id="touch-left" class="touch-btn" type="button">◀</button>
+        <button id="touch-right" class="touch-btn" type="button">▶</button>
+      </div>
+      <div class="touch-group">
+        <button id="touch-handbrake" class="touch-btn pedal" type="button">DRIFT</button>
+        <button id="touch-brake" class="touch-btn pedal" type="button">BRK</button>
+        <button id="touch-gas" class="touch-btn pedal" type="button">GAS</button>
+      </div>
+    </div>
+
+    <div id="finish-overlay">
+      <div class="finish-card hud-panel">
+        <h2>STAGE COMPLETE</h2>
+        <p>Passo Sera — Alpine Summit to Coast</p>
+        <div id="finish-time">00:00.0</div>
+        <button id="btn-replay" class="hud-btn" type="button">DRIVE AGAIN (R)</button>
+      </div>
+    </div>
+
+    <div style="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;color:rgba(226,232,240,0.45);pointer-events:none;z-index:8;white-space:nowrap;">
+      Trees: &ldquo;Gravel Rally tree pack&rdquo; by Deni S. (CC BY 4.0)
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

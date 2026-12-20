@@ -1,0 +1,11 @@
+Model Information:
+* title:	Gravel Rally tree pack (27 trees, 3 seasons)
+* source:	https://sketchfab.com/3d-models/gravel-rally-tree-pack-27-trees-3-seasons-65da19fc1a4449a988f8dbaf2513ae59
+* author:	deni_spa (https://sketchfab.com/deni_spa)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Gravel Rally tree pack (27 trees, 3 seasons)" (https://sketchfab.com/3d-models/gravel-rally-tree-pack-27-trees-3-seasons-65da19fc1a4449a988f8dbaf2513ae59) by deni_spa (https://sketchfab.com/deni_spa) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
